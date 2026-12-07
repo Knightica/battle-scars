@@ -11,13 +11,13 @@
 
 ## Scars & gotchas
 
-- **Dual-event dedup (iCalUID + organizer, three layers required)** - A Calendly booking can surface through two pollers simultaneously: the Calendly poller finds the canonical event (iCalUID `@calendly.com`) and the Google Calendar poller finds the synced copy (iCalUID `@google.com`, but organizer email includes `calendly.com`). Without dedup, both pollers schedule a confirmation email. Three-layer guard: (1) `isCalendlyEvent()` checks `iCalUID.endsWith("@calendly.com")`; (2) fallback checks `organizer.email.includes("calendly.com")` (catches synced copies); (3) `scheduleOnce()` in the job queue skips enqueue if a job of the same `type + lead_id` is already pending, running, or completed within 24h. Layer 1 alone is unreliable when Calendly syncs to the calendar owner's account (iCalUID lands as `@google.com`).
+- **Dual-event dedup (iCalUID + organizer, three layers required)** - A Calendly booking can surface through two pollers simultaneously: the Calendly poller finds the canonical event (iCalUID `@calendly.com`) and the Google Calendar poller finds the synced copy (iCalUID `@google.com`, but organizer email includes `calendly.com`). Without dedup, both pollers schedule a confirmation email. Three-layer guard: (1) a check that `iCalUID.endsWith("@calendly.com")`; (2) a fallback that checks `organizer.email.includes("calendly.com")` (catches synced copies); (3) an enqueue-once guard in the job queue that skips the enqueue if a job of the same `type + lead_id` is already pending, running, or completed within 24h. Layer 1 alone is unreliable when Calendly syncs to the calendar owner's account (iCalUID lands as `@google.com`).
 
 - **Cancellation reason must be captured and noted** - The poller detects cancellations. When one fires, capture the cancellation reason and write it as a note on the CRM deal before transitioning the deal stage. The reason is needed for an AI-generated reschedule email.
 
 - **Manual vs invitee cancellation - different outcomes** - Invitee-initiated cancel: generate a reschedule draft email and move the deal to a Meeting-Cancelled stage. Host-initiated (manual) cancel: delete the Calendly event and the Google Calendar event silently using `sendUpdates: "none"` so the invitee receives no notification. Never auto-send a notification on a manual cancel.
 
-- **No useful outbound webhook** - Calendly's webhook payload may not fit an integration's needs (matching an invitee to a CRM deal can require a lookup the webhook alone cannot drive). In that case all detection is polling-based. If you need event-driven Calendly processing, plan for a polling architecture, not a webhook handler, unless you can guarantee the payload carries everything your CRM lookup needs.
+- **No useful outbound webhook** - Calendly's webhook payload did not fit the integration's needs (matching an invitee to a CRM deal requires a lookup the webhook alone cannot drive), so all detection is polling-based. If you need event-driven Calendly processing, plan for a polling architecture, not a webhook handler.
 
 ## Conclusions / best practices
 
